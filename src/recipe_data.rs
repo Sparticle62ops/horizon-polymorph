@@ -141,16 +141,21 @@ impl<E> AbstractRecipeData<E> {
             }
         }
 
+        // Upstream leaves the selection null when every matching recipe
+        // produced an empty item (firstResult stays null); it still publishes
+        // the recipes list and returns null, and so does the port.
         let selected = match selected {
-            Some(s) => s,
-            None => {
-                let s = first_result.expect("a non-empty recipe list yields a first result");
-                self.set_selected_recipe(s.clone());
-                s
-            }
+            Some(s) => Some(s),
+            None => match first_result {
+                Some(s) => {
+                    self.set_selected_recipe(s.clone());
+                    Some(s)
+                }
+                None => None,
+            },
         };
         self.update_recipes_list(recipes_list);
-        Some(selected)
+        selected
     }
 
     /// `updateRecipesList`: publish then broadcast (protected upstream;
@@ -323,6 +328,24 @@ mod tests {
         assert_eq!(out.id, id("mod:a"));
         assert_eq!(data.get_selected_recipe().unwrap().id, id("mod:a"));
         assert_eq!(pair_ids(data.get_recipes_list()), vec!["mod:a", "mod:b"]);
+    }
+
+    #[test]
+    fn every_recipe_producing_an_empty_item_returns_none() {
+        let mut data = AbstractRecipeData::new(());
+        let recipes = vec![holder(
+            "mod:e1",
+            TestRecipe {
+                result: None,
+                custom: false,
+                assembled: stack("mod:empty", 0),
+            },
+        )];
+        let out = data.get_recipe(&input(), 1, &lookup(), &no_by_key(), recipes);
+        assert!(
+            out.is_none(),
+            "upstream returns null when every recipe produces an empty item"
+        );
     }
 
     #[test]

@@ -1,0 +1,60 @@
+id = "polymorph"
+name = "Polymorph"
+version = "1.0.0"
+description = """Recipe conflict resolution for Horizon. Exact 1:1 Rust port of Polymorph
+(upstream https://github.com/TheIllusiveC4/Polymorph, LGPL-3.0-or-later, the
+upstream GPLv3 and LGPLv3 texts ship as COPYING and COPYING.LESSER in the
+package).
+
+## What ships today
+
+The full upstream core, compiled and tested on the pinned SDK: the recipe
+pair ordering (item registry key, count, component-map hash, vanilla sorted
+after modded), the recipe cache (size-capped, manager-token validated, LRU
+front-insertion), the recipe data model (crafting, furnace, crafter,
+block-entity variants), the recipe manager with its 1:1 first-result and
+selection logic, the player and block-entity recipe data capabilities, the
+block-entity ticker, the full network packet set with codecs and the client
+and server packet handlers, the ingredient/recipe/crafting/smithing wrappers,
+and the complete client widget layer (output widgets, selection widget,
+open-selection button, widget sprites, holder and factory registry) with the
+four PolymorphClientEvents screen hooks.
+
+## Horizon feature gaps, tracked on horizon-rust/horizon
+
+1. Container-screen interaction. The selection button lives on crafting,
+   furnace and smithing screens and needs the screen's slot layout, the
+   result slot, and click routing; the mod API carries no client
+   container-screen surface (horizon-rust/horizon#19604), so the client
+   widget layer compiles and tests but is not reachable in game yet.
+2. Client-to-server custom channels. Every packet this mod defines rides a
+   registered custom channel (polymorph:c2s / s2c); the mod API carries no
+   channel registration, so the network service stays a seam and selections
+   do not cross to a server yet.
+3. Server-side block-entity ticker registration. Upstream registers the
+   ticker on furnace-family block entities; the mod API carries no server
+   tick or block-entity hook, so the ticker runs only behind its seam.
+4. HUD draw. The widget renders through the game's GUI graphics stack; a
+   gui-layer draw surface exists on the API, but without the container-screen
+   read (gap 1) the widget has no screen geometry to draw on.
+
+Pinned to Horizon f00125f61f794aaa3d4e950d301f353b35b6ee3d, horizon-mixins
+e59da9094f0c2fdda6c627fe9eff22dec6a906f0 and mod API 0.2; exact 1:1 Rust
+port tested against those revisions.
+
+Licence: LGPL-3.0-or-later (upstream, carried, with the upstream notice and
+credit to Illusive Soulworks). Upstream:
+https://github.com/TheIllusiveC4/Polymorph.
+Source: https://github.com/Sparticle62ops/horizon-polymorph
+"""
+authors = ["TheIllusiveC4", "sparticle"]
+license = "LGPL-3.0-or-later"
+homepage = "https://github.com/Sparticle62ops/horizon-polymorph"
+api = "0.2"
+side = "both"
+capabilities = []
+
+[native]
+game = "26.3"
+horizon = "f00125f61f794aaa3d4e950d301f353b35b6ee3d"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

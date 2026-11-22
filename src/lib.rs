@@ -19,7 +19,8 @@
 
 //! Exact 1:1 translation of Polymorph (upstream Java, LGPL-3.0-or-later).
 //! Where Minecraft/Fabric APIs do not exist on Horizon, the counterpart is a
-//! documented host seam with the same shape and semantics.
+//! documented host seam with the same shape and semantics, and the surfaces
+//! the mod API does not expose yet are listed as gaps in `horizon-mod.toml`.
 
 pub mod recipe_pair;
 pub mod recipe_cache;
@@ -31,3 +32,20 @@ pub mod block_entity_ticker;
 pub mod network;
 pub mod wrappers;
 pub mod client_widget;
+
+/// The mod.
+#[derive(Default)]
+pub struct Polymorph;
+
+#[mod_api::horizon_mod]
+impl mod_api::Hooks for Polymorph {
+    /// Upstream Polymorph ships no config file (its settings live on the
+    /// per-player recipe selection the server holds), so there is nothing to
+    /// register as settings. The runtime surfaces a real integration needs -
+    /// the container-screen interaction for the selection button and widget,
+    /// the custom channel the recipe packets ride, and the server-side
+    /// block-entity ticker registration - are mod API gaps; see the gap
+    /// sections in `horizon-mod.toml` and the linked horizon issues.
+    fn register(&self, _registrar: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+    }
+}

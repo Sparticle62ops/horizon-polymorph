@@ -98,7 +98,8 @@ impl RecipePair {
         let compare = output1.item.compare_to(&output2.item);
 
         if compare.is_eq() {
-            let compare = output1.count - output2.count;
+            // Upstream's Java int subtraction wraps; mirror it exactly.
+            let compare = output1.count.wrapping_sub(output2.count);
 
             if compare == 0 {
                 let components1 = &output1.components;
@@ -107,7 +108,7 @@ impl RecipePair {
                 if components1 == components2 {
                     0
                 } else {
-                    component_hash(components1) - component_hash(components2)
+                    component_hash(components1).wrapping_sub(component_hash(components2))
                 }
             } else {
                 compare
@@ -145,6 +146,15 @@ mod tests {
     fn pair(id: &str, item: &str, count: i32, tag: &str) -> RecipePair {
         let (ns, path) = id.split_once(':').unwrap();
         RecipePair { resource_location: Identifier::new(ns, path), output: stack(item, count, tag) }
+    }
+
+    #[test]
+    fn extreme_counts_wrap_instead_of_panic() {
+        // Upstream's Java int subtraction wraps on overflow; mirror it.
+        let a = pair("mod:a", "mod:out", i32::MAX, "");
+        let b = pair("mod:b", "mod:out", i32::MIN, "");
+        let _ = a.compare_to(&b);
+        let _ = b.compare_to(&a);
     }
 
     #[test]

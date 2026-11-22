@@ -778,9 +778,17 @@ impl RecipesWidgetHolder {
         WIDGET.with_borrow(|w| w.is_some())
     }
 
-    /// `get()`: run `f` against the live widget when one exists.
+    /// `get()`: run `f` against the live widget when one exists. The holder's
+    /// borrow is released before `f` runs: a widget callback that re-enters
+    /// the holder (upstream's singletons allow this) must not meet a held
+    /// `borrow_mut`, which would panic with BorrowMutError. Mid-call the
+    /// holder reads empty, matching a re-entrant access that cannot observe
+    /// the widget being drawn.
     pub fn with_widget<R>(f: impl FnOnce(Option<&mut Box<dyn IRecipesWidget>>) -> R) -> R {
-        WIDGET.with_borrow_mut(|w| f(w.as_mut()))
+        let mut taken = WIDGET.with_borrow_mut(|w| w.take());
+        let result = f(taken.as_mut());
+        WIDGET.with_borrow_mut(|w| *w = taken);
+        result
     }
 
     /// `enqueueRecipesList`.
@@ -1025,6 +1033,17 @@ impl PolymorphClientEvents {
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn with_widget_releases_the_holder_borrow_during_the_call() {
+        RecipesWidgetHolder::with_widget(|_w| {
+            // A holder access re-entering mid-call (upstream's singletons
+            // allow it) must not meet a held borrow_mut.
+            assert!(!RecipesWidgetHolder::is_present());
+        });
+        assert!(!RecipesWidgetHolder::is_present());
+    }
+
 
     fn stack(item: &str) -> ItemStack {
         let mut parts = item.split(':');

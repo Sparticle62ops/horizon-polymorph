@@ -1,12 +1,23 @@
 [package]
-name = "horizon-mod-polymorph"
+name = "polymorph"
 version = "1.0.0"
 edition = "2024"
 license = "LGPL-3.0-or-later"
 publish = false
-description = "Recipe conflict resolution: an exact 1:1 Rust translation of Polymorph (LGPL-3.0-or-later)."
+description = "Recipe conflict resolution: an exact 1:1 Rust translation of Polymorph by Illusive Soulworks (LGPL-3.0-or-later)."
 
 [lib]
 path = "src/lib.rs"
 
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+
 [workspace]
+
+[workspace.package]
+edition = "2024"
+license = "LGPL-3.0-or-later"
+rust-version = "1.95"
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(horizon)"] }

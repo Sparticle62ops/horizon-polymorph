@@ -28,19 +28,24 @@ pub struct BlockEntityTicker;
 
 impl BlockEntityTicker {
     /// `tick`: live entries tick, dead ones are collected then removed.
+    /// The entries run with the map's borrow released: the per-entry tick
+    /// and liveness closures are host seams, and one that re-enters the
+    /// ticker (upstream's statics allow this) must not meet a held
+    /// `borrow_mut`, which would panic with BorrowMutError.
     pub fn tick() {
+        let entries: Vec<(u64, TickerEntry)> = TICKABLE_BLOCKS
+            .with(|blocks| blocks.borrow_mut().drain().collect());
+        let mut survivors: Vec<(u64, TickerEntry)> = Vec::new();
+        for (be, mut entry) in entries {
+            if (entry.is_alive)() {
+                entry.data.get_mut().tick();
+                survivors.push((be, entry));
+            }
+        }
         TICKABLE_BLOCKS.with(|blocks| {
             let mut blocks = blocks.borrow_mut();
-            let mut to_remove = Vec::new();
-            for (be, entry) in blocks.iter() {
-                if (entry.is_alive)() {
-                    entry.data.borrow_mut().tick();
-                } else {
-                    to_remove.push(*be);
-                }
-            }
-            for be in to_remove {
-                blocks.remove(&be);
+            for (be, entry) in survivors {
+                blocks.entry(be).or_insert(entry);
             }
         });
     }
@@ -110,12 +115,15 @@ impl BlockEntityTicker {
         owner: u64,
         f: impl FnOnce(&AbstractBlockEntityRecipeData<()>) -> T,
     ) -> Option<T> {
+        // The entry runs with the map's borrow released (same re-entrancy
+        // rule as `tick`); a re-entrant read of the same owner mid-call sees
+        // the entry as absent, and the original is put back after.
+        let entry = TICKABLE_BLOCKS.with(|blocks| blocks.borrow_mut().remove(&owner))?;
+        let result = f(&entry.data.borrow());
         TICKABLE_BLOCKS.with(|blocks| {
-            blocks
-                .borrow()
-                .get(&owner)
-                .map(|entry| f(&entry.data.borrow()))
-        })
+            blocks.borrow_mut().entry(owner).or_insert(entry);
+        });
+        Some(result)
     }
 
     /// Number of live entries (test surface for the map's size).
@@ -198,6 +206,36 @@ mod tests {
         );
         BlockEntityTicker::remove(2);
         assert_eq!(BlockEntityTicker::entry_count(), 0);
+    }
+
+    #[test]
+    fn tick_survives_a_liveness_callback_that_reenters_the_ticker() {
+        BlockEntityTicker::clear();
+        let reentered = Rc::new(Cell::new(false));
+        let flag = reentered.clone();
+        let mut data = data_with_listener();
+        data.add_listener(1);
+        let mut entry_data = data_with_listener();
+        entry_data.add_listener(9);
+        BlockEntityTicker::add(
+            1,
+            5,
+            entry_data,
+            Rc::new(move || {
+                // Re-enter the ticker's mutation path from the liveness seam.
+                if !flag.get() {
+                    flag.set(true);
+                    let mut extra = data_with_listener();
+                    extra.add_listener(2);
+                    BlockEntityTicker::add(2, 77, extra, alive());
+                }
+                true
+            }),
+        );
+        let _ = data;
+        BlockEntityTicker::tick();
+        assert!(reentered.get());
+        assert!(BlockEntityTicker::entry_count() >= 1);
     }
 
     #[test]
