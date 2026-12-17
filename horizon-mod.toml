@@ -52,7 +52,7 @@ license = "LGPL-3.0-or-later"
 homepage = "https://github.com/Sparticle62ops/horizon-polymorph"
 api = "0.2"
 side = "both"
-capabilities = []
+capabilities = ["registries"]
 
 [native]
 game = "26.3"
